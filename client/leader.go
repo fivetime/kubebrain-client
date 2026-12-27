@@ -30,6 +30,11 @@ import (
 	ierrors "github.com/kubewharf/kubebrain-client/errors"
 )
 
+// leaderHealthService is the gRPC health service that a KubeBrain member reports
+// as SERVING on its client port only while it leads. The unnamed service cannot
+// tell the leader apart: like etcd, every reachable member serves it.
+const leaderHealthService = "kubebrain-leader"
+
 type leaderChecker struct {
 	Config
 	grpcDialOpts []grpc.DialOption
@@ -102,7 +107,7 @@ func (l *leaderChecker) grpcHealthCheck(ctx context.Context, ep string) (isHealt
 	}
 	defer conn.Close()
 	cli := grpc_health_v1.NewHealthClient(conn)
-	resp, err := cli.Check(ctx, &grpc_health_v1.HealthCheckRequest{})
+	resp, err := cli.Check(ctx, &grpc_health_v1.HealthCheckRequest{Service: leaderHealthService})
 	if err != nil {
 		if status.Code(err) != codes.Canceled {
 			klog.V(l.ErrLogLevel).ErrorS(err, "check failed", "endpoints", ep)
